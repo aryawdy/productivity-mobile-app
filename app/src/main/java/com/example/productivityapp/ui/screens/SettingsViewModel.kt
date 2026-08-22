@@ -15,9 +15,11 @@ import com.example.productivityapp.ProductivityApp
 import com.example.productivityapp.accessibility.AppLockAccessibilityService
 import com.example.productivityapp.data.db.entity.AllowedApp
 import com.example.productivityapp.service.ScreenTimeService
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class SettingsUiState(
     val dailyLimitMinutes: Int = 120,
@@ -26,7 +28,9 @@ data class SettingsUiState(
     val hasAccessibility: Boolean = false,
     val hasBatteryOptimization: Boolean = false,
     val isTracking: Boolean = false,
-    val allowedApps: List<AllowedApp> = emptyList()
+    val allowedApps: List<AllowedApp> = emptyList(),
+    val isAppPickerOpen: Boolean = false,
+    val installableApps: List<AppInfo> = emptyList()
 )
 
 class SettingsViewModel(
@@ -72,6 +76,27 @@ class SettingsViewModel(
     }
 
     fun showAppPicker(context: Context) {
+        viewModelScope.launch {
+            val apps = withContext(Dispatchers.Default) {
+                getInstalledLaunchableApps(context)
+            }
+            _uiState.value = _uiState.value.copy(
+                installableApps = apps,
+                isAppPickerOpen = true
+            )
+        }
+    }
+
+    fun dismissAppPicker() {
+        _uiState.value = _uiState.value.copy(isAppPickerOpen = false)
+    }
+
+    fun addAllowedApp(appInfo: AppInfo) {
+        viewModelScope.launch {
+            db.allowedAppDao().insert(
+                AllowedApp(packageName = appInfo.packageName, appName = appInfo.appName)
+            )
+        }
     }
 
     fun toggleTracking(context: Context) {

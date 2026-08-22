@@ -200,16 +200,17 @@ class ScreenTimeService : Service() {
     }
 
     /**
-     * Shows the lock overlay right away, unless there's no meaningful
-     * foreground app to block (our own app, or nothing detected yet) or the
-     * app is explicitly allow-listed.
+     * Pokes the lock overlay with whether the current foreground app should
+     * be blocked. Also acts as a fallback path to bring the overlay back
+     * down for an allowed app (or this app itself) if the accessibility
+     * service missed the switch or isn't enabled.
      */
     private suspend fun showBlockerIfNeeded(foregroundPackage: String) {
-        if (foregroundPackage.isEmpty() || foregroundPackage == packageName) return
-        val allowedApp = db.allowedAppDao().getByPackage(foregroundPackage)
-        if (allowedApp != null) return
+        if (foregroundPackage.isEmpty()) return
+        val isAllowed = foregroundPackage == packageName ||
+                db.allowedAppDao().getByPackage(foregroundPackage) != null
         withContext(Dispatchers.Main) {
-            LockOverlayService.show(applicationContext)
+            LockOverlayService.show(applicationContext, isCurrentAppAllowed = isAllowed)
         }
     }
 

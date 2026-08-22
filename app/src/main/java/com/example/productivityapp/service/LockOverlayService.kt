@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -17,11 +18,20 @@ import java.util.Calendar
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.productivityapp.R
 import com.example.productivityapp.data.PreferencesManager
+import com.example.productivityapp.data.db.AppDatabase
+import com.example.productivityapp.data.db.entity.AllowedApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 class LockOverlayService : Service() {
@@ -29,8 +39,20 @@ class LockOverlayService : Service() {
     private lateinit var windowManager: WindowManager
     private lateinit var overlayView: View
     private lateinit var preferencesManager: PreferencesManager
+    private lateinit var db: AppDatabase
     private val handler = Handler(Looper.getMainLooper())
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var overlayAdded = false
+
+    /**
+     * Whether the app currently in the foreground is allow-listed (or is
+     * this app itself). Set from the intent that starts/re-pokes this
+     * service -- callers compute it fresh from the actual package they just
+     * detected, since [PreferencesManager.currentForegroundPackage] can lag
+     * a couple of seconds behind. Defaults to false so a bare restart (e.g.
+     * the alarm in [scheduleRestart]) fails safe by showing the blocker.
+     */
+    private var currentAppIsAllowed = false
 
     private val countdownRunnable = object : Runnable {
         override fun run() {
@@ -56,13 +78,15 @@ class LockOverlayService : Service() {
     }
 
     /**
-     * The single source of truth for whether the blocker is allowed to go
-     * away. It only ever gets dismissed here, when [PreferencesManager.isLocked]
-     * turns false (e.g. after the midnight reset) -- never from a user
-     * gesture. It also re-adds the overlay window if it somehow gets
-     * detached (OEM overlay killers, window manager quirks, etc.) while the
-     * limit is still in effect, so the blocker can't be made to disappear by
-     * anything other than the limit actually being lifted.
+     * The single source of truth for whether the blocker is allowed to be
+     * off-screen. The service only ever fully stops here, when
+     * [PreferencesManager.isLocked] turns false (e.g. after the midnight
+     * reset) -- never from a user gesture. Otherwise it just re-applies
+     * [applyOverlayVisibility], which re-adds the overlay window if it
+     * somehow got detached (OEM overlay killers, window manager quirks,
+     * etc.) while still locked and not on an allowed app -- so the blocker
+     * can't be made to disappear by anything other than the limit actually
+     * being lifted or the foreground app actually being allowed.
      */
     private val watchdogRunnable = object : Runnable {
         override fun run() {
@@ -72,11 +96,7 @@ class LockOverlayService : Service() {
                 return
             }
 
-            if (!overlayAdded || !overlayView.isAttachedToWindow) {
-                overlayAdded = false
-                showOverlay()
-            }
-
+            applyOverlayVisibility()
             handler.postDelayed(this, WATCHDOG_INTERVAL_MS)
         }
     }
@@ -84,6 +104,7 @@ class LockOverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         preferencesManager = PreferencesManager(this)
+        db = AppDatabase.getInstance(this)
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
         isRunning = true
@@ -104,10 +125,28 @@ class LockOverlayService : Service() {
             return START_NOT_STICKY
         }
 
-        showOverlay()
+        currentAppIsAllowed = intent?.getBooleanExtra(EXTRA_IS_ALLOWED, false) ?: currentAppIsAllowed
+        applyOverlayVisibility()
+
         handler.removeCallbacks(watchdogRunnable)
         handler.postDelayed(watchdogRunnable, WATCHDOG_INTERVAL_MS)
         return START_STICKY
+    }
+
+    /**
+     * Shows or hides the overlay window based on [currentAppIsAllowed],
+     * without stopping the service either way -- staying alive (even while
+     * hidden) is what keeps the restart-on-destroy guard in [onDestroy]
+     * from firing, so a legitimate "you're on an allowed app" hide doesn't
+     * get fought by that same guard.
+     */
+    private fun applyOverlayVisibility() {
+        if (currentAppIsAllowed) {
+            removeOverlay()
+        } else if (!overlayAdded || !::overlayView.isInitialized || !overlayView.isAttachedToWindow) {
+            overlayAdded = false
+            showOverlay()
+        }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -124,6 +163,7 @@ class LockOverlayService : Service() {
         handler.removeCallbacks(countdownRunnable)
         handler.removeCallbacks(watchdogRunnable)
         removeOverlay()
+        serviceScope.cancel()
         isRunning = false
         // Being torn down while the limit is still active means this wasn't
         // a legitimate dismissal -- restart so the blocker reappears.
@@ -172,10 +212,10 @@ class LockOverlayService : Service() {
             getString(R.string.daily_limit_reached_format), limitHours, limitMins
         )
 
-        // Note: the layout's dismiss-area view (if present) is intentionally
-        // left without a click listener. The blocker only comes down when
-        // the daily limit is actually lifted (see watchdogRunnable) -- there
-        // is no tap gesture that closes it early anymore.
+        // There's no generic tap-to-dismiss gesture on the overlay itself --
+        // it only comes down via applyOverlayVisibility() (the limit being
+        // lifted, or the foreground app being allowed), or via the quick
+        // access shortcuts below for allowed apps specifically.
 
         overlayView.isFocusable = true
         overlayView.isFocusableInTouchMode = true
@@ -208,6 +248,72 @@ class LockOverlayService : Service() {
         windowManager.addView(overlayView, params)
 
         handler.post(countdownRunnable)
+        loadAllowedAppShortcuts()
+    }
+
+    /**
+     * Populates the "quick access" list on the blocker with the user's
+     * allow-listed apps, so they can actually get to something they've
+     * allowed without having to fight the always-on-top overlay to find it
+     * themselves.
+     */
+    private fun loadAllowedAppShortcuts() {
+        serviceScope.launch {
+            val apps = db.allowedAppDao().getAll()
+            withContext(Dispatchers.Main) {
+                if (overlayAdded) {
+                    populateAllowedAppShortcuts(apps)
+                }
+            }
+        }
+    }
+
+    private fun populateAllowedAppShortcuts(apps: List<AllowedApp>) {
+        val label = overlayView.findViewById<TextView>(R.id.lock_allowed_apps_label)
+        val container = overlayView.findViewById<LinearLayout>(R.id.lock_allowed_apps_container)
+        container?.removeAllViews()
+
+        if (apps.isEmpty()) {
+            label?.visibility = View.GONE
+            return
+        }
+        label?.visibility = View.VISIBLE
+
+        apps.forEach { app ->
+            val row = TextView(this).apply {
+                text = app.appName
+                setTextColor(0xFFFFFFFF.toInt())
+                textSize = 15f
+                setPadding(32, 28, 32, 28)
+                background = GradientDrawable().apply {
+                    cornerRadius = 16f
+                    setColor(0x33FFFFFF)
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { launchAllowedApp(app.packageName) }
+            }
+            val params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = 12 }
+            container?.addView(row, params)
+        }
+    }
+
+    private fun launchAllowedApp(packageName: String) {
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName) ?: return
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // Hide immediately rather than waiting for the accessibility service
+        // to notice the switch -- applyOverlayVisibility() will simply
+        // confirm this once that event arrives.
+        currentAppIsAllowed = true
+        removeOverlay()
+        try {
+            startActivity(launchIntent)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     private fun removeOverlay() {
@@ -262,9 +368,17 @@ class LockOverlayService : Service() {
         private const val RESTART_REQUEST_CODE = 3001
         private const val RESTART_DELAY_MS = 1_000L
         private const val WATCHDOG_INTERVAL_MS = 3_000L
+        private const val EXTRA_IS_ALLOWED = "is_allowed"
 
-        fun show(context: Context) {
+        /**
+         * Ensures the service is running and tells it whether the app the
+         * caller just detected in the foreground is allowed -- the service
+         * shows or hides the overlay accordingly. Cheap to call on every
+         * app switch or poll tick; it's a no-op when nothing changes.
+         */
+        fun show(context: Context, isCurrentAppAllowed: Boolean = false) {
             val intent = Intent(context, LockOverlayService::class.java)
+                .putExtra(EXTRA_IS_ALLOWED, isCurrentAppAllowed)
             ContextCompat.startForegroundService(context, intent)
         }
 

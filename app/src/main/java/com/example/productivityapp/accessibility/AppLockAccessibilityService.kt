@@ -27,25 +27,39 @@ class AppLockAccessibilityService : AccessibilityService() {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
 
         val packageName = event.packageName?.toString() ?: return
-        if (packageName == this.packageName) return
 
         // Deliberately re-evaluate on every matching event, even if it's for
         // the same package as last time. LockOverlayService.show() is cheap
-        // to call when the overlay is already up (it's a no-op), and this is
-        // what lets the blocker come back if it was ever dismissed some
-        // other way while the user is still sitting inside a locked app.
-        handleAppSwitch(packageName)
+        // to call when the overlay is already in the right state (it's a
+        // no-op), and this is what lets the blocker come back if it was
+        // ever dismissed some other way while the user is still sitting
+        // inside a locked app -- or come DOWN promptly once the user
+        // switches to an allowed app.
+        handleAppSwitch(packageName, event.className)
     }
 
-    private fun handleAppSwitch(packageName: String) {
+    private fun handleAppSwitch(packageName: String, className: CharSequence?) {
         if (!preferencesManager.isLocked) return
+
+        if (packageName == this.packageName) {
+            // The lock overlay window itself belongs to this same package,
+            // so it generates window-state-changed events too. Without this
+            // check, showing the overlay would immediately be misread as
+            // "the user switched to this app", hiding it again -- which
+            // then lets the real blocked app's window regain top spot and
+            // re-trigger a show, forever: exactly what looked like the
+            // blocker "blinking". Only MainActivity actually genuinely
+            // means the user opened this app's own UI.
+            if (className?.toString()?.contains("MainActivity") == true) {
+                LockOverlayService.show(this, isCurrentAppAllowed = true)
+            }
+            return
+        }
 
         CoroutineScope(Dispatchers.IO).launch {
             val allowedApp = db.allowedAppDao().getByPackage(packageName)
-            if (allowedApp != null) return@launch
-
             launch(Dispatchers.Main) {
-                LockOverlayService.show(this@AppLockAccessibilityService)
+                LockOverlayService.show(this@AppLockAccessibilityService, isCurrentAppAllowed = allowedApp != null)
             }
         }
     }
