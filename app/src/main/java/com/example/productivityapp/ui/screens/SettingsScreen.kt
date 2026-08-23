@@ -214,7 +214,7 @@ fun SettingsScreen(
                         PermissionRow(
                             label = "Usage Access",
                             isGranted = uiState.hasUsageAccess,
-                            onGrant = {
+                            onManage = {
 
                                 context.startActivity(
                                     Intent(
@@ -234,19 +234,16 @@ fun SettingsScreen(
                         PermissionRow(
                             label = "Overlay Permission",
                             isGranted = uiState.hasOverlayPermission,
-                            onGrant = {
+                            onManage = {
 
-                                if (!Settings.canDrawOverlays(context)) {
-
-                                    val intent = Intent(
-                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                        Uri.parse(
-                                            "package:${context.packageName}"
-                                        )
+                                val intent = Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse(
+                                        "package:${context.packageName}"
                                     )
+                                )
 
-                                    context.startActivity(intent)
-                                }
+                                context.startActivity(intent)
                             }
                         )
 
@@ -260,7 +257,7 @@ fun SettingsScreen(
                         PermissionRow(
                             label = "Accessibility Service",
                             isGranted = uiState.hasAccessibility,
-                            onGrant = {
+                            onManage = {
 
                                 context.startActivity(
                                     Intent(
@@ -280,7 +277,7 @@ fun SettingsScreen(
                         PermissionRow(
                             label = "Battery Optimization",
                             isGranted = uiState.hasBatteryOptimization,
-                            onGrant = {
+                            onManage = {
 
                                 val intent = Intent(
                                     Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
@@ -605,7 +602,7 @@ fun SettingsScreen(
 fun PermissionRow(
     label: String,
     isGranted: Boolean,
-    onGrant: () -> Unit
+    onManage: () -> Unit
 ) {
 
     Row(
@@ -621,16 +618,23 @@ fun PermissionRow(
 
         if (isGranted) {
 
-            Icon(
-                Icons.Default.Check,
-                contentDescription = "Granted",
-                tint = MaterialTheme.colorScheme.primary
-            )
+            // Tapping when already granted opens the same OS settings
+            // screen, so the user has somewhere to go if they want to
+            // revoke it -- not just a dead checkmark.
+            IconButton(
+                onClick = onManage
+            ) {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = "Granted, tap to manage",
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
 
         } else {
 
             TextButton(
-                onClick = onGrant
+                onClick = onManage
             ) {
 
                 Text("Grant")
