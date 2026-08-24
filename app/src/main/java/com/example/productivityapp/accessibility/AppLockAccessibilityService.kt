@@ -3,12 +3,15 @@ package com.example.productivityapp.accessibility
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import com.example.productivityapp.data.PreferencesManager
 import com.example.productivityapp.data.db.AppDatabase
 import com.example.productivityapp.service.LockOverlayService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 class AppLockAccessibilityService : AccessibilityService() {
@@ -16,10 +19,23 @@ class AppLockAccessibilityService : AccessibilityService() {
     private lateinit var preferencesManager: PreferencesManager
     private lateinit var db: AppDatabase
 
+    // A single-threaded dispatcher, not just Dispatchers.IO, so events are
+    // resolved strictly in the order they arrived. A fresh scope per event
+    // let a slow lookup for an earlier (already-stale) package finish after
+    // a fast lookup for the app the user is actually on now, re-showing the
+    // blocker a beat late over an allowed app -- another source of the
+    // flicker on top of the show-debounce in LockOverlayService.
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
     override fun onCreate() {
         super.onCreate()
         preferencesManager = PreferencesManager(this)
         db = AppDatabase.getInstance(this)
+    }
+
+    override fun onDestroy() {
+        serviceScope.cancel()
+        super.onDestroy()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -41,6 +57,11 @@ class AppLockAccessibilityService : AccessibilityService() {
     private fun handleAppSwitch(packageName: String, className: CharSequence?) {
         if (!preferencesManager.isLocked) return
 
+        // Captured now, at detection time, rather than after the async
+        // allow-list lookup below finishes -- see the comment on
+        // LockOverlayService.lastAppliedObservedAtMs for why that matters.
+        val observedAtMs = SystemClock.elapsedRealtime()
+
         if (packageName == this.packageName) {
             // The lock overlay window itself belongs to this same package,
             // so it generates window-state-changed events too. Without this
@@ -51,15 +72,19 @@ class AppLockAccessibilityService : AccessibilityService() {
             // blocker "blinking". Only MainActivity actually genuinely
             // means the user opened this app's own UI.
             if (className?.toString()?.contains("MainActivity") == true) {
-                LockOverlayService.show(this, isCurrentAppAllowed = true)
+                LockOverlayService.show(this, isCurrentAppAllowed = true, observedAtMs = observedAtMs)
             }
             return
         }
 
-        CoroutineScope(Dispatchers.IO).launch {
+        serviceScope.launch {
             val allowedApp = db.allowedAppDao().getByPackage(packageName)
             launch(Dispatchers.Main) {
-                LockOverlayService.show(this@AppLockAccessibilityService, isCurrentAppAllowed = allowedApp != null)
+                LockOverlayService.show(
+                    this@AppLockAccessibilityService,
+                    isCurrentAppAllowed = allowedApp != null,
+                    observedAtMs = observedAtMs
+                )
             }
         }
     }

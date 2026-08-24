@@ -43,6 +43,7 @@ class LockOverlayService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var overlayAdded = false
+    private var pendingShowRunnable: Runnable? = null
 
     /**
      * Whether the app currently in the foreground is allow-listed (or is
@@ -53,6 +54,20 @@ class LockOverlayService : Service() {
      * the alarm in [scheduleRestart]) fails safe by showing the blocker.
      */
     private var currentAppIsAllowed = false
+
+    /**
+     * [SystemClock.elapsedRealtime] of the observation behind the last
+     * applied [currentAppIsAllowed]. Callers do an async allow-list lookup
+     * before calling [show], so two calls can arrive out of order relative
+     * to when the underlying app switches actually happened (a fast lookup
+     * for the current app can finish before a slow lookup for an already-
+     * stale one). Without this, a stale call can overwrite a fresh one and
+     * cause the blocker to flicker back on over an app that's actually
+     * allowed. Callers stamp the intent with when they *observed* the
+     * switch, not when their lookup finished, so ordering by this value
+     * reflects reality even when the lookups themselves finish out of order.
+     */
+    private var lastAppliedObservedAtMs = Long.MIN_VALUE
 
     private val countdownRunnable = object : Runnable {
         override fun run() {
@@ -125,7 +140,16 @@ class LockOverlayService : Service() {
             return START_NOT_STICKY
         }
 
-        currentAppIsAllowed = intent?.getBooleanExtra(EXTRA_IS_ALLOWED, false) ?: currentAppIsAllowed
+        // No EXTRA_OBSERVED_AT (a bare restart from scheduleRestart(), which
+        // carries no extras at all) always applies -- restarts are a rare
+        // recovery path, not part of the rapid-switch flow this ordering
+        // guard protects, and skipping it here preserves the existing
+        // fail-safe-to-showing behavior.
+        val observedAtMs = intent?.getLongExtra(EXTRA_OBSERVED_AT, Long.MIN_VALUE) ?: Long.MIN_VALUE
+        if (observedAtMs == Long.MIN_VALUE || observedAtMs >= lastAppliedObservedAtMs) {
+            if (observedAtMs != Long.MIN_VALUE) lastAppliedObservedAtMs = observedAtMs
+            currentAppIsAllowed = intent?.getBooleanExtra(EXTRA_IS_ALLOWED, false) ?: currentAppIsAllowed
+        }
         applyOverlayVisibility()
 
         handler.removeCallbacks(watchdogRunnable)
@@ -139,13 +163,63 @@ class LockOverlayService : Service() {
      * hidden) is what keeps the restart-on-destroy guard in [onDestroy]
      * from firing, so a legitimate "you're on an allowed app" hide doesn't
      * get fought by that same guard.
+     *
+     * Hiding is instant, but showing is debounced by [SHOW_DEBOUNCE_MS] and,
+     * right before it actually happens, re-verified from scratch. Switching
+     * into an allowed app is rarely a single clean event -- splash screens,
+     * permission dialogs, and launcher transition frames can all momentarily
+     * report as "not allowed" before the real app settles in, and a slower
+     * app can still be mid-launch by the time the debounce window elapses,
+     * with no follow-up event yet to correct [currentAppIsAllowed]. So
+     * instead of just trusting whatever that flag says once the debounce
+     * fires, [confirmStillNotAllowedThenShow] asks fresh -- pulling the
+     * live foreground package rather than waiting on a push that might not
+     * have arrived yet -- and only actually adds the window if that says
+     * the same thing. A genuinely blocked app still gets covered almost
+     * immediately either way.
      */
     private fun applyOverlayVisibility() {
         if (currentAppIsAllowed) {
+            pendingShowRunnable?.let { handler.removeCallbacks(it) }
+            pendingShowRunnable = null
             removeOverlay()
-        } else if (!overlayAdded || !::overlayView.isInitialized || !overlayView.isAttachedToWindow) {
-            overlayAdded = false
-            showOverlay()
+            return
+        }
+
+        val alreadyShowing = overlayAdded && ::overlayView.isInitialized && overlayView.isAttachedToWindow
+        if (alreadyShowing || pendingShowRunnable != null) return
+
+        val runnable = Runnable {
+            pendingShowRunnable = null
+            confirmStillNotAllowedThenShow()
+        }
+        pendingShowRunnable = runnable
+        handler.postDelayed(runnable, SHOW_DEBOUNCE_MS)
+    }
+
+    private fun confirmStillNotAllowedThenShow() {
+        if (currentAppIsAllowed) return
+        if (overlayAdded && ::overlayView.isInitialized && overlayView.isAttachedToWindow) return
+
+        serviceScope.launch {
+            val fgPkg = preferencesManager.currentForegroundPackage
+            val isAllowedNow = fgPkg.isNotEmpty() &&
+                    (fgPkg == packageName || db.allowedAppDao().getByPackage(fgPkg) != null)
+
+            withContext(Dispatchers.Main) {
+                if (isAllowedNow) {
+                    // The debounce window elapsed with no corrective show()
+                    // call, but the live foreground package says otherwise --
+                    // trust that over the stale flag and stay hidden.
+                    currentAppIsAllowed = true
+                    removeOverlay()
+                } else if (!currentAppIsAllowed &&
+                    (!overlayAdded || !::overlayView.isInitialized || !overlayView.isAttachedToWindow)
+                ) {
+                    overlayAdded = false
+                    showOverlay()
+                }
+            }
         }
     }
 
@@ -162,6 +236,8 @@ class LockOverlayService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(countdownRunnable)
         handler.removeCallbacks(watchdogRunnable)
+        pendingShowRunnable?.let { handler.removeCallbacks(it) }
+        pendingShowRunnable = null
         removeOverlay()
         serviceScope.cancel()
         isRunning = false
@@ -306,7 +382,10 @@ class LockOverlayService : Service() {
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         // Hide immediately rather than waiting for the accessibility service
         // to notice the switch -- applyOverlayVisibility() will simply
-        // confirm this once that event arrives.
+        // confirm this once that event arrives. Bump the observed-at clock
+        // too, so a lookup for the app being left behind that was already
+        // in flight when this was tapped can't land afterwards and undo it.
+        lastAppliedObservedAtMs = SystemClock.elapsedRealtime()
         currentAppIsAllowed = true
         removeOverlay()
         try {
@@ -368,17 +447,31 @@ class LockOverlayService : Service() {
         private const val RESTART_REQUEST_CODE = 3001
         private const val RESTART_DELAY_MS = 1_000L
         private const val WATCHDOG_INTERVAL_MS = 3_000L
+        private const val SHOW_DEBOUNCE_MS = 400L
         private const val EXTRA_IS_ALLOWED = "is_allowed"
+        private const val EXTRA_OBSERVED_AT = "observed_at_elapsed_ms"
 
         /**
          * Ensures the service is running and tells it whether the app the
          * caller just detected in the foreground is allowed -- the service
          * shows or hides the overlay accordingly. Cheap to call on every
          * app switch or poll tick; it's a no-op when nothing changes.
+         *
+         * [observedAtMs] should be [SystemClock.elapsedRealtime] captured at
+         * the moment the caller detected the switch, *not* when it finished
+         * resolving whether the app is allowed -- callers that do an async
+         * allow-list lookup should capture it before that lookup starts.
+         * The service uses it to drop stale calls that arrive after a more
+         * recent one, which otherwise flickers the blocker back on.
          */
-        fun show(context: Context, isCurrentAppAllowed: Boolean = false) {
+        fun show(
+            context: Context,
+            isCurrentAppAllowed: Boolean = false,
+            observedAtMs: Long = SystemClock.elapsedRealtime()
+        ) {
             val intent = Intent(context, LockOverlayService::class.java)
                 .putExtra(EXTRA_IS_ALLOWED, isCurrentAppAllowed)
+                .putExtra(EXTRA_OBSERVED_AT, observedAtMs)
             ContextCompat.startForegroundService(context, intent)
         }
 

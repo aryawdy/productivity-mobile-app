@@ -167,8 +167,13 @@ class ScreenTimeService : Service() {
 
         // Capture the foreground app *before* the async limit check below so
         // the blocker-trigger sees the app the user is actually looking at
-        // right now, not whatever it is by the time the coroutine runs.
+        // right now, not whatever it is by the time the coroutine runs. The
+        // timestamp travels with it to LockOverlayService, which uses it to
+        // reject this call if a more recent observation (e.g. from the
+        // accessibility service) has already landed by the time this
+        // poll's async work finishes.
         val fgPkgForBlockerCheck = currentForegroundPackage
+        val observedAtMs = SystemClock.elapsedRealtime()
 
         serviceScope.launch {
             val current = db.dailyUsageDao().getByDate(today)
@@ -192,7 +197,7 @@ class ScreenTimeService : Service() {
             // the user is actually in, independent of the accessibility
             // service ever seeing a window-switch event.
             if (preferencesManager.isLocked) {
-                showBlockerIfNeeded(fgPkgForBlockerCheck)
+                showBlockerIfNeeded(fgPkgForBlockerCheck, observedAtMs)
             }
         }
 
@@ -205,12 +210,12 @@ class ScreenTimeService : Service() {
      * down for an allowed app (or this app itself) if the accessibility
      * service missed the switch or isn't enabled.
      */
-    private suspend fun showBlockerIfNeeded(foregroundPackage: String) {
+    private suspend fun showBlockerIfNeeded(foregroundPackage: String, observedAtMs: Long) {
         if (foregroundPackage.isEmpty()) return
         val isAllowed = foregroundPackage == packageName ||
                 db.allowedAppDao().getByPackage(foregroundPackage) != null
         withContext(Dispatchers.Main) {
-            LockOverlayService.show(applicationContext, isCurrentAppAllowed = isAllowed)
+            LockOverlayService.show(applicationContext, isCurrentAppAllowed = isAllowed, observedAtMs = observedAtMs)
         }
     }
 
