@@ -7,13 +7,17 @@ import androidx.room.RoomDatabase
 import com.example.productivityapp.data.db.dao.AllowedAppDao
 import com.example.productivityapp.data.db.dao.AppUsageDao
 import com.example.productivityapp.data.db.dao.DailyUsageDao
+import com.example.productivityapp.data.db.dao.HabitCompletionDao
+import com.example.productivityapp.data.db.dao.HabitDao
 import com.example.productivityapp.data.db.entity.AllowedApp
 import com.example.productivityapp.data.db.entity.AppUsage
 import com.example.productivityapp.data.db.entity.DailyUsage
+import com.example.productivityapp.data.db.entity.Habit
+import com.example.productivityapp.data.db.entity.HabitCompletion
 
 @Database(
-    entities = [DailyUsage::class, AppUsage::class, AllowedApp::class],
-    version = 1,
+    entities = [DailyUsage::class, AppUsage::class, AllowedApp::class, Habit::class, HabitCompletion::class],
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -21,6 +25,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun dailyUsageDao(): DailyUsageDao
     abstract fun appUsageDao(): AppUsageDao
     abstract fun allowedAppDao(): AllowedAppDao
+    abstract fun habitDao(): HabitDao
+    abstract fun habitCompletionDao(): HabitCompletionDao
 
     companion object {
         @Volatile

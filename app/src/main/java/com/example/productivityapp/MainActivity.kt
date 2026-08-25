@@ -11,7 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -38,7 +38,7 @@ import com.example.productivityapp.data.PreferencesManager
 import com.example.productivityapp.service.ScreenTimeService
 import com.example.productivityapp.ui.navigation.Routes
 import com.example.productivityapp.ui.screens.DashboardScreen
-import com.example.productivityapp.ui.screens.HistoryScreen
+import com.example.productivityapp.ui.screens.HabitsScreen
 import com.example.productivityapp.ui.screens.SettingsScreen
 import com.example.productivityapp.ui.theme.ProductivityAppTheme
 
@@ -104,11 +104,11 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                             NavigationBarItem(
-                                icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
-                                label = { Text("History") },
-                                selected = currentRoute == Routes.HISTORY,
+                                icon = { Icon(Icons.Default.CheckCircle, contentDescription = null) },
+                                label = { Text("Habits") },
+                                selected = currentRoute == Routes.HABITS,
                                 onClick = {
-                                    navController.navigate(Routes.HISTORY) {
+                                    navController.navigate(Routes.HABITS) {
                                         popUpTo(navController.graph.findStartDestination().id) {
                                             saveState = true
                                         }
@@ -133,8 +133,8 @@ class MainActivity : ComponentActivity() {
                         composable(Routes.SETTINGS) {
                             SettingsScreen()
                         }
-                        composable(Routes.HISTORY) {
-                            HistoryScreen()
+                        composable(Routes.HABITS) {
+                            HabitsScreen()
                         }
                     }
                 }

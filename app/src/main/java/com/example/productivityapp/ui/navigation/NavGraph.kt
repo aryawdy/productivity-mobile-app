@@ -5,13 +5,13 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.example.productivityapp.ui.screens.DashboardScreen
-import com.example.productivityapp.ui.screens.HistoryScreen
+import com.example.productivityapp.ui.screens.HabitsScreen
 import com.example.productivityapp.ui.screens.SettingsScreen
 
 object Routes {
     const val DASHBOARD = "dashboard"
     const val SETTINGS = "settings"
-    const val HISTORY = "history"
+    const val HABITS = "habits"
 }
 
 @Composable
@@ -26,8 +26,8 @@ fun NavGraph(navController: NavHostController) {
         composable(Routes.SETTINGS) {
             SettingsScreen()
         }
-        composable(Routes.HISTORY) {
-            HistoryScreen()
+        composable(Routes.HABITS) {
+            HabitsScreen()
         }
     }
 }

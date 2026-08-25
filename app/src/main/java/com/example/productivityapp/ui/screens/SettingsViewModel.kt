@@ -144,7 +144,6 @@ class SettingsViewModel(
             }
             return pm.queryIntentActivities(intent, 0).mapNotNull { resolveInfo ->
                 val pkg = resolveInfo.activityInfo.packageName
-                if (pkg == context.packageName) return@mapNotNull null
                 val appName = resolveInfo.loadLabel(pm).toString()
                 AppInfo(packageName = pkg, appName = appName)
             }.sortedBy { it.appName.lowercase() }

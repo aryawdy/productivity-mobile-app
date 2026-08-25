@@ -1,0 +1,80 @@
+package com.example.productivityapp.ui.screens
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.CreationExtras
+import com.example.productivityapp.ProductivityApp
+import com.example.productivityapp.data.db.entity.Habit
+import com.example.productivityapp.data.db.entity.HabitCompletion
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class HabitsUiState(
+    val habits: List<Habit> = emptyList(),
+    val completions: List<HabitCompletion> = emptyList()
+)
+
+class HabitsViewModel(
+    private val app: ProductivityApp
+) : ViewModel() {
+
+    private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+    private val db = app.database
+    val today: String get() = dateFormat.format(Date())
+
+    private val _uiState = MutableStateFlow(HabitsUiState())
+    val uiState: StateFlow<HabitsUiState> = _uiState
+
+    init {
+        viewModelScope.launch {
+            combine(
+                db.habitDao().getAllFlow(),
+                db.habitCompletionDao().getAllFlow()
+            ) { habits, completions ->
+                HabitsUiState(habits = habits, completions = completions)
+            }.collect { state ->
+                _uiState.value = state
+            }
+        }
+    }
+
+    fun addHabit(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            db.habitDao().insert(Habit(name = trimmed, createdDate = today))
+        }
+    }
+
+    fun deleteHabit(habit: Habit) {
+        viewModelScope.launch {
+            db.habitCompletionDao().deleteAllForHabit(habit.id)
+            db.habitDao().delete(habit)
+        }
+    }
+
+    fun toggleToday(habitId: Long) {
+        viewModelScope.launch {
+            val existing = db.habitCompletionDao().get(habitId, today)
+            if (existing != null) {
+                db.habitCompletionDao().delete(habitId, today)
+            } else {
+                db.habitCompletionDao().insert(HabitCompletion(habitId, today))
+            }
+        }
+    }
+}
+
+class HabitsViewModelFactory : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
+        val app = extras[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as ProductivityApp
+        return HabitsViewModel(app) as T
+    }
+}
