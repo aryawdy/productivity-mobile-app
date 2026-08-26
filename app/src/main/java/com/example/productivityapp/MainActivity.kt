@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -40,6 +41,7 @@ import com.example.productivityapp.ui.navigation.Routes
 import com.example.productivityapp.ui.screens.DashboardScreen
 import com.example.productivityapp.ui.screens.HabitsScreen
 import com.example.productivityapp.ui.screens.SettingsScreen
+import com.example.productivityapp.ui.screens.SummaryScreen
 import com.example.productivityapp.ui.theme.ProductivityAppTheme
 
 class MainActivity : ComponentActivity() {
@@ -117,6 +119,20 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             )
+                            NavigationBarItem(
+                                icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
+                                label = { Text("Summary") },
+                                selected = currentRoute == Routes.SUMMARY,
+                                onClick = {
+                                    navController.navigate(Routes.SUMMARY) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            )
                         }
                     }
                 ) { innerPadding ->
@@ -135,6 +151,9 @@ class MainActivity : ComponentActivity() {
                         }
                         composable(Routes.HABITS) {
                             HabitsScreen()
+                        }
+                        composable(Routes.SUMMARY) {
+                            SummaryScreen()
                         }
                     }
                 }

@@ -55,41 +55,8 @@ import java.util.Calendar
 import java.util.Locale
 
 private const val WEEKS_TO_SHOW = 52
-private val cellDateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 private val dialogDateFormat = SimpleDateFormat("EEE, MMM d, yyyy", Locale.getDefault())
 private val monthFormat = SimpleDateFormat("MMM", Locale.getDefault())
-
-private val HABIT_COLORS = listOf(
-    Color(0xFF2E7D32), // green
-    Color(0xFF1565C0), // blue
-    Color(0xFFEF6C00), // orange
-    Color(0xFFb438d6), // purple
-    Color(0xFFC62828), // red
-    Color(0xFF01FD0B), // teal
-    Color(0xFFf7079f), // pink
-    Color(0xFF9E9D24), // olive
-    Color(0xFFFFFFFF), //white
-    Color(0xFF3cdec6)
-
-)
-
-private fun habitColor(habit: Habit): Color =
-    HABIT_COLORS[(habit.id % HABIT_COLORS.size).toInt()]
-
-private fun currentStreak(completedDates: Set<String>, today: String): Int {
-    val cursor = (cellDateFormat.parse(today) ?: return 0).let {
-        Calendar.getInstance().apply { time = it }
-    }
-    if (today !in completedDates) {
-        cursor.add(Calendar.DAY_OF_YEAR, -1)
-    }
-    var streak = 0
-    while (cellDateFormat.format(cursor.time) in completedDates) {
-        streak++
-        cursor.add(Calendar.DAY_OF_YEAR, -1)
-    }
-    return streak
-}
 
 private data class SelectedCell(val habitName: String, val dateKey: String, val completed: Boolean)
 
