@@ -9,16 +9,16 @@ import java.util.Locale
 val cellDateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 
 private val HABIT_COLORS = listOf(
-    Color(0xFF2E7D32), // green
-    Color(0xFF1565C0), // blue
-    Color(0xFFEF6C00), // orange
-    Color(0xFFb438d6), // purple
-    Color(0xFFC62828), // red
-    Color(0xFF01FD0B), // teal
-    Color(0xFFf7079f), // pink
-    Color(0xFF9E9D24), // olive
-    Color(0xFFFFFFFF), // white
-    Color(0xFF3cdec6)
+    Color(0xFF3B4FE0), // indigo (brand primary)
+    Color(0xFF00A896), // teal
+    Color(0xFFE8590C), // burnt orange
+    Color(0xFF9C36B5), // purple
+    Color(0xFFE64980), // pink
+    Color(0xFF2F9E44), // green
+    Color(0xFFF08C00), // amber
+    Color(0xFF1971C2), // blue
+    Color(0xFFAE3EC9), // violet
+    Color(0xFF0CA678), // emerald
 )
 
 fun habitColor(habit: Habit): Color =
