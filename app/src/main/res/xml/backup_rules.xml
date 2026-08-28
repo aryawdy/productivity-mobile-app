@@ -1,13 +1,10 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Legacy Auto Backup rules, used on API 24-30 only (API 31+ uses
+  data_extraction_rules.xml instead). Kept in sync with that file: back up
+  everything, no exclusions. See data_extraction_rules.xml for rationale.
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <include domain="database" path="."/>
+    <include domain="sharedpref" path="."/>
 </full-backup-content>

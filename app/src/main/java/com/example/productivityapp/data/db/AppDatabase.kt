@@ -39,6 +39,11 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "productivity_app.db"
                 )
+                    // TRUNCATE (not the WAL default) keeps the DB file self-contained on disk
+                    // with no separate -wal file, so an Auto Backup snapshot is always consistent.
+                    .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
+                    // NOTE: any future version bump needs a real Migration, or this will
+                    // silently wipe data restored by Auto Backup (and any in-place upgrade).
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { INSTANCE = it }

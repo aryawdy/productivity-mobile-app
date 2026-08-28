@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.example.productivityapp.ProductivityApp
+import com.example.productivityapp.data.db.entity.DailyUsage
 import com.example.productivityapp.data.db.entity.Habit
 import com.example.productivityapp.data.db.entity.HabitCompletion
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,7 +18,8 @@ import java.util.Locale
 
 data class SummaryUiState(
     val habits: List<Habit> = emptyList(),
-    val completions: List<HabitCompletion> = emptyList()
+    val completions: List<HabitCompletion> = emptyList(),
+    val dailyUsage: List<DailyUsage> = emptyList()
 )
 
 class SummaryViewModel(
@@ -35,9 +37,10 @@ class SummaryViewModel(
         viewModelScope.launch {
             combine(
                 db.habitDao().getAllFlow(),
-                db.habitCompletionDao().getAllFlow()
-            ) { habits, completions ->
-                SummaryUiState(habits = habits, completions = completions)
+                db.habitCompletionDao().getAllFlow(),
+                db.dailyUsageDao().getAllFlow()
+            ) { habits, completions, dailyUsage ->
+                SummaryUiState(habits = habits, completions = completions, dailyUsage = dailyUsage)
             }.collect { state ->
                 _uiState.value = state
             }

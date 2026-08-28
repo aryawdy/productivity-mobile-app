@@ -35,6 +35,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.productivityapp.data.db.entity.Habit
+import com.example.productivityapp.ui.components.CompletionDay
+import com.example.productivityapp.ui.components.ScreenTimeDay
+import com.example.productivityapp.ui.components.WeeklyCompletionChart
+import com.example.productivityapp.ui.components.WeeklyScreenTimeChart
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 private data class HabitSummary(
     val habit: Habit,
@@ -42,6 +49,10 @@ private data class HabitSummary(
     val totalDays: Int,
     val completionRate: Int
 )
+
+private data class TrendDay(val dateKey: String, val label: String)
+
+private val trendDayLabelFormat = SimpleDateFormat("EEE", Locale.getDefault())
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,6 +82,38 @@ fun SummaryScreen(
 
     val doneToday = uiState.completions.count { it.date == today }
     val totalHabits = uiState.habits.size
+
+    val trendDays = remember(today) {
+        val cursor = (cellDateFormat.parse(today) ?: return@remember emptyList()).let {
+            Calendar.getInstance().apply { time = it; add(Calendar.DAY_OF_YEAR, -6) }
+        }
+        (0 until 7).map {
+            val dateKey = cellDateFormat.format(cursor.time)
+            val label = trendDayLabelFormat.format(cursor.time)
+            cursor.add(Calendar.DAY_OF_YEAR, 1)
+            TrendDay(dateKey, label)
+        }
+    }
+
+    val screenTimeByDay = remember(trendDays, uiState.dailyUsage) {
+        val byDate = uiState.dailyUsage.associateBy { it.date }
+        trendDays.map { day ->
+            val row = byDate[day.dateKey]
+            ScreenTimeDay(
+                label = day.label,
+                totalMs = row?.totalScreenTimeMs ?: 0L,
+                limitReached = row?.limitReached ?: false
+            )
+        }
+    }
+
+    val completionByDay = remember(trendDays, uiState.completions, totalHabits) {
+        trendDays.map { day ->
+            val done = uiState.completions.count { it.date == day.dateKey }
+            val fraction = if (totalHabits == 0) 0f else (done.toFloat() / totalHabits).coerceIn(0f, 1f)
+            CompletionDay(day.label, fraction)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -102,12 +145,54 @@ fun SummaryScreen(
                     .padding(padding)
             ) {
                 item {
+                    WeeklyTrendsCard(screenTimeDays = screenTimeByDay, completionDays = completionByDay)
+                }
+                item {
                     TodayOverviewCard(doneToday = doneToday, totalHabits = totalHabits)
                 }
                 items(summaries, key = { it.habit.id }) { summary ->
                     HabitSummaryRow(summary)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun WeeklyTrendsCard(screenTimeDays: List<ScreenTimeDay>, completionDays: List<CompletionDay>) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "This Week",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Screen Time",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            WeeklyScreenTimeChart(days = screenTimeDays, modifier = Modifier.fillMaxWidth())
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = "Habits Completed",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            WeeklyCompletionChart(days = completionDays, modifier = Modifier.fillMaxWidth())
         }
     }
 }

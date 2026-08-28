@@ -247,7 +247,10 @@ class ScreenTimeService : Service() {
 
                 val allKeys = db.appUsageDao().getAllPackageKeysForDate(date)
                 val newTotal = allKeys.sumOf { db.appUsageDao().getTimeForApp(it) ?: 0L }
-                db.dailyUsageDao().upsert(DailyUsage(date = date, totalScreenTimeMs = newTotal))
+                val limitMs = preferencesManager.dailyLimitMinutes * 60_000L
+                db.dailyUsageDao().upsert(
+                    DailyUsage(date = date, totalScreenTimeMs = newTotal, limitReached = newTotal >= limitMs)
+                )
                 totalTodayMs = newTotal
             } catch (e: Exception) {
                 e.printStackTrace()

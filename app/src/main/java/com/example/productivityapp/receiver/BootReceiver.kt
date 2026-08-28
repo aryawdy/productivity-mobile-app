@@ -1,8 +1,10 @@
 package com.example.productivityapp.receiver
 
+import android.app.AppOpsManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Process
 import com.example.productivityapp.data.PreferencesManager
 import com.example.productivityapp.service.LockOverlayService
 import com.example.productivityapp.service.ScreenTimeService
@@ -38,10 +40,24 @@ class BootReceiver : BroadcastReceiver() {
 
             ServiceWatchdogWorker.schedule(context)
 
-            if (preferencesManager.setupCompleted) {
+            // setupCompleted alone isn't enough: it can be restored by Auto Backup onto a
+            // fresh install/new device before usage-access has actually been re-granted there,
+            // since OS permissions never survive a reinstall. Re-verify the real grant, the
+            // same way MainActivity.startTrackingIfPermitted does.
+            if (preferencesManager.setupCompleted && hasUsageAccess(context)) {
                 val serviceIntent = Intent(context, ScreenTimeService::class.java)
                 context.startForegroundService(serviceIntent)
             }
         }
+    }
+
+    private fun hasUsageAccess(context: Context): Boolean {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        val mode = appOps.checkOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS,
+            Process.myUid(),
+            context.packageName
+        )
+        return mode == AppOpsManager.MODE_ALLOWED
     }
 }
