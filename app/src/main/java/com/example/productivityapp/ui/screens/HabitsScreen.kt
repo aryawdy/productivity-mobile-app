@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -36,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -359,7 +361,11 @@ private fun ContributionGraph(
             }
         }
         Spacer(modifier = Modifier.width(4.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        val listState = rememberLazyListState()
+        LaunchedEffect(Unit) {
+            listState.scrollToItem(WEEKS_TO_SHOW - 1)
+        }
+        LazyRow(state = listState, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             items(WEEKS_TO_SHOW) { weekIndex ->
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(

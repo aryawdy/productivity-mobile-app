@@ -55,6 +55,22 @@ class AppLockAccessibilityService : AccessibilityService() {
     }
 
     private fun handleAppSwitch(packageName: String, className: CharSequence?) {
+        // Keep the tracked foreground package fresh regardless of lock
+        // state -- ScreenTimeService's usage-time accumulation depends on
+        // this being accurate all day, not just once the limit is hit.
+        // Accessibility events are delivered immediately, unlike
+        // UsageStatsManager, which some OEMs (MIUI in particular) throttle
+        // or delay by a long margin even with Usage Access granted. When
+        // that happens, ScreenTimeService's own polling falls back to
+        // whatever this pref last said and never updates again on its own,
+        // which is what caused hours of real usage to get silently
+        // attributed to whatever app was open the last time a poll
+        // actually saw a fresh event (e.g. Settings, from granting
+        // permissions) instead of what was actually used afterward.
+        if (packageName != this.packageName) {
+            preferencesManager.currentForegroundPackage = packageName
+        }
+
         if (!preferencesManager.isLocked) return
 
         // Captured now, at detection time, rather than after the async

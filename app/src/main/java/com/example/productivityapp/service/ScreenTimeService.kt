@@ -124,7 +124,12 @@ class ScreenTimeService : Service() {
     private fun updateUsage() {
         val today = getToday()
         val now = System.currentTimeMillis()
-        val events = usageStatsManager.queryEvents(now - POLL_INTERVAL_MS * 2, now)
+        // Some OEMs (MIUI in particular) delay UsageStatsManager event
+        // reporting well beyond one poll interval even with Usage Access
+        // granted. The loop below only ever keeps the chronologically last
+        // event anyway, so a wider lookback than POLL_INTERVAL_MS costs
+        // nothing but catches events a tighter window would miss entirely.
+        val events = usageStatsManager.queryEvents(now - EVENT_LOOKBACK_MS, now)
 
         var foregroundPkg = ""
         val usageEvent = UsageEvents.Event()
@@ -359,6 +364,7 @@ class ScreenTimeService : Service() {
         private const val CHANNEL_ID = "screen_time_tracking"
         private const val NOTIFICATION_ID = 1001
         private const val POLL_INTERVAL_MS = 2000L
+        private const val EVENT_LOOKBACK_MS = 60_000L
         private const val MAX_INTERVAL_MS = 10_000L
         private const val RESTART_REQUEST_CODE = 2001
         private const val RESTART_DELAY_MS = 1_000L
