@@ -30,6 +30,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -38,11 +39,13 @@ import androidx.navigation.compose.rememberNavController
 import com.example.productivityapp.data.PreferencesManager
 import com.example.productivityapp.service.ScreenTimeService
 import com.example.productivityapp.ui.navigation.Routes
+import com.example.productivityapp.widget.WidgetUpdater
 import com.example.productivityapp.ui.screens.DashboardScreen
 import com.example.productivityapp.ui.screens.HabitsScreen
 import com.example.productivityapp.ui.screens.SettingsScreen
 import com.example.productivityapp.ui.screens.SummaryScreen
 import com.example.productivityapp.ui.theme.ProductivityAppTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,6 +70,11 @@ class MainActivity : ComponentActivity() {
                         // immediately enough to get tracking going.
                         if (event == Lifecycle.Event.ON_RESUME) {
                             startTrackingIfPermitted(context)
+                            // Last-resort reconciliation if the midnight
+                            // alarm or a service push was missed on this
+                            // device -- everything else already pushes the
+                            // widget on its own specific trigger.
+                            lifecycleScope.launch { WidgetUpdater.refresh(context) }
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)

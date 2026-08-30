@@ -10,6 +10,8 @@
 
     <string name="limit_reached">Daily limit reached – take a break!</string>
 
+    <string name="widget_description">Today\'s remaining screen time and habit checklist</string>
+
     <string name="resets_in_format">Resets in %d hours %d minutes</string>
     <string name="daily_limit_reached_format">You\'ve reached your %dh %dm daily screen time limit.</string>
 

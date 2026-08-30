@@ -8,7 +8,11 @@ import android.os.Process
 import com.example.productivityapp.data.PreferencesManager
 import com.example.productivityapp.service.LockOverlayService
 import com.example.productivityapp.service.ScreenTimeService
+import com.example.productivityapp.widget.WidgetUpdater
 import com.example.productivityapp.worker.ServiceWatchdogWorker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -22,6 +26,11 @@ class ResetReceiver : BroadcastReceiver() {
 
         preferencesManager.resetForNewDay(today)
         LockOverlayService.dismiss(context)
+
+        // Exact-at-midnight trigger for the widget's date-keyed habit
+        // checklist, rather than waiting on ScreenTimeService's next ~60s
+        // push (which could land anywhere relative to the actual rollover).
+        CoroutineScope(Dispatchers.Default).launch { WidgetUpdater.refresh(context) }
     }
 }
 

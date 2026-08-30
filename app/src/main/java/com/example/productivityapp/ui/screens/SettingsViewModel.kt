@@ -15,6 +15,7 @@ import com.example.productivityapp.ProductivityApp
 import com.example.productivityapp.accessibility.AppLockAccessibilityService
 import com.example.productivityapp.data.db.entity.AllowedApp
 import com.example.productivityapp.service.ScreenTimeService
+import com.example.productivityapp.widget.WidgetUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,6 +68,9 @@ class SettingsViewModel(
     fun setDailyLimit(minutes: Int) {
         prefs.dailyLimitMinutes = minutes
         _uiState.value = _uiState.value.copy(dailyLimitMinutes = minutes)
+        // Otherwise the widget's denominator is stale until the next
+        // ScreenTimeService throttled push (up to ~60s away).
+        viewModelScope.launch { WidgetUpdater.refresh(app.applicationContext) }
     }
 
     fun removeAllowedApp(app: AllowedApp) {

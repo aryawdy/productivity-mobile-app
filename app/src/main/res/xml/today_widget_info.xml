@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  previewImage below is a placeholder (the app's own launcher icon) -- a
+  real widget preview image is a manual design asset, not something to
+  generate here. Swap it out before shipping this to real use.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="60dp"
+    android:maxResizeWidth="280dp"
+    android:maxResizeHeight="200dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/today_widget_loading"
+    android:previewImage="@mipmap/ic_launcher"
+    android:description="@string/widget_description" />

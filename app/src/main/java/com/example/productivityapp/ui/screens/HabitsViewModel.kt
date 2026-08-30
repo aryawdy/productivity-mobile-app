@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import com.example.productivityapp.ProductivityApp
 import com.example.productivityapp.data.db.entity.Habit
 import com.example.productivityapp.data.db.entity.HabitCompletion
+import com.example.productivityapp.widget.WidgetUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -49,6 +50,7 @@ class HabitsViewModel(
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
             db.habitDao().insert(Habit(name = trimmed, createdDate = today))
+            WidgetUpdater.refresh(app.applicationContext)
         }
     }
 
@@ -56,6 +58,7 @@ class HabitsViewModel(
         viewModelScope.launch {
             db.habitCompletionDao().deleteAllForHabit(habit.id)
             db.habitDao().delete(habit)
+            WidgetUpdater.refresh(app.applicationContext)
         }
     }
 
@@ -67,6 +70,7 @@ class HabitsViewModel(
             } else {
                 db.habitCompletionDao().insert(HabitCompletion(habitId, today))
             }
+            WidgetUpdater.refresh(app.applicationContext)
         }
     }
 }

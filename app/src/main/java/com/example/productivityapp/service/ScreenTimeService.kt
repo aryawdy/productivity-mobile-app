@@ -22,6 +22,7 @@ import com.example.productivityapp.data.db.AppDatabase
 import com.example.productivityapp.data.db.entity.AppUsage
 import com.example.productivityapp.data.db.entity.DailyUsage
 import com.example.productivityapp.receiver.ResetReceiver
+import com.example.productivityapp.widget.WidgetUpdater
 import com.example.productivityapp.worker.ServiceWatchdogWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,7 @@ class ScreenTimeService : Service() {
 
     private var currentForegroundPackage: String = ""
     private var totalTodayMs: Long = 0L
+    private var lastWidgetPushAtMs: Long = 0L
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -190,6 +192,9 @@ class ScreenTimeService : Service() {
                 db.dailyUsageDao().upsert(
                     DailyUsage(date = today, totalScreenTimeMs = totalTodayMs, limitReached = true)
                 )
+                // Bypass the throttle below -- the widget should reflect
+                // "limit reached" right away, not up to 60s late.
+                WidgetUpdater.refresh(applicationContext)
             }
 
             // Re-check on every poll, not just the moment the limit is first
@@ -207,6 +212,15 @@ class ScreenTimeService : Service() {
         }
 
         updateNotification()
+
+        // Push the widget on a throttle, not every 2s poll -- nobody watches
+        // a home-screen widget tick in real time, and the OS rate-limits
+        // widget updates anyway. Compared by elapsed time (not poll count)
+        // so this doesn't silently break if POLL_INTERVAL_MS is ever tuned.
+        if (now - lastWidgetPushAtMs >= WIDGET_PUSH_INTERVAL_MS) {
+            lastWidgetPushAtMs = now
+            serviceScope.launch { WidgetUpdater.refresh(applicationContext) }
+        }
     }
 
     /**
@@ -364,6 +378,7 @@ class ScreenTimeService : Service() {
         private const val CHANNEL_ID = "screen_time_tracking"
         private const val NOTIFICATION_ID = 1001
         private const val POLL_INTERVAL_MS = 2000L
+        private const val WIDGET_PUSH_INTERVAL_MS = 60_000L
         private const val EVENT_LOOKBACK_MS = 60_000L
         private const val MAX_INTERVAL_MS = 10_000L
         private const val RESTART_REQUEST_CODE = 2001
