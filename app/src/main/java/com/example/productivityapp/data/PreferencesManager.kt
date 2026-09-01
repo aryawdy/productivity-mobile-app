@@ -15,9 +15,25 @@ class PreferencesManager(context: Context) {
         get() = prefs.getString(KEY_LAST_PROCESSED_DATE, "") ?: ""
         set(value) = prefs.edit().putString(KEY_LAST_PROCESSED_DATE, value).apply()
 
-    var isLocked: Boolean
+    var dailyLimitLocked: Boolean
         get() = prefs.getBoolean(KEY_IS_LOCKED, false)
         set(value) = prefs.edit().putBoolean(KEY_IS_LOCKED, value).apply()
+
+    var focusSessionActive: Boolean
+        get() = prefs.getBoolean(KEY_FOCUS_SESSION_ACTIVE, false)
+        set(value) = prefs.edit().putBoolean(KEY_FOCUS_SESSION_ACTIVE, value).apply()
+
+    var focusSessionEndAtMs: Long
+        get() = prefs.getLong(KEY_FOCUS_SESSION_END_AT, 0L)
+        set(value) = prefs.edit().putLong(KEY_FOCUS_SESSION_END_AT, value).apply()
+
+    var focusSessionDurationMinutes: Int
+        get() = prefs.getInt(KEY_FOCUS_SESSION_DURATION_MINUTES, 0)
+        set(value) = prefs.edit().putInt(KEY_FOCUS_SESSION_DURATION_MINUTES, value).apply()
+
+    /** True while either the daily limit or a focus session is in effect. */
+    val isLocked: Boolean
+        get() = dailyLimitLocked || focusSessionActive
 
     var usageAccessGranted: Boolean
         get() = prefs.getBoolean(KEY_USAGE_ACCESS_GRANTED, false)
@@ -44,6 +60,9 @@ class PreferencesManager(context: Context) {
     }
 
     fun resetForNewDay(date: String) {
+        // Only the daily-limit lock resets here -- an in-progress focus
+        // session has its own end time and must survive the midnight
+        // rollover instead of being silently cleared by it.
         prefs.edit()
             .putString(KEY_LAST_PROCESSED_DATE, date)
             .putBoolean(KEY_IS_LOCKED, false)
@@ -60,5 +79,8 @@ class PreferencesManager(context: Context) {
         private const val KEY_SETUP_COMPLETED = "setup_completed"
         private const val KEY_CURRENT_FOREGROUND_PACKAGE = "current_foreground_package"
         private const val KEY_LAST_ACTIVE_TIME = "last_active_time"
+        private const val KEY_FOCUS_SESSION_ACTIVE = "focus_session_active"
+        private const val KEY_FOCUS_SESSION_END_AT = "focus_session_end_at"
+        private const val KEY_FOCUS_SESSION_DURATION_MINUTES = "focus_session_duration_minutes"
     }
 }

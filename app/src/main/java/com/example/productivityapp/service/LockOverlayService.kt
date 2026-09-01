@@ -71,22 +71,31 @@ class LockOverlayService : Service() {
 
     private val countdownRunnable = object : Runnable {
         override fun run() {
-            val now = Calendar.getInstance()
-            val midnight = Calendar.getInstance().apply {
-                add(Calendar.DAY_OF_YEAR, 1)
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
-            val remainingMs = midnight.timeInMillis - now.timeInMillis
-            val hours = TimeUnit.MILLISECONDS.toHours(remainingMs)
-            val minutes = TimeUnit.MILLISECONDS.toMinutes(remainingMs) % 60
-
             val countdownText = overlayView.findViewById<TextView>(R.id.lock_countdown)
-            countdownText?.text = String.format(
-                getString(R.string.resets_in_format), hours, minutes
-            )
+
+            if (preferencesManager.focusSessionActive) {
+                val remainingMs = (preferencesManager.focusSessionEndAtMs - System.currentTimeMillis())
+                    .coerceAtLeast(0L)
+                val minutes = TimeUnit.MILLISECONDS.toMinutes(remainingMs)
+                countdownText?.text = String.format(
+                    getString(R.string.focus_session_ends_in_format), minutes
+                )
+            } else {
+                val now = Calendar.getInstance()
+                val midnight = Calendar.getInstance().apply {
+                    add(Calendar.DAY_OF_YEAR, 1)
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                val remainingMs = midnight.timeInMillis - now.timeInMillis
+                val hours = TimeUnit.MILLISECONDS.toHours(remainingMs)
+                val minutes = TimeUnit.MILLISECONDS.toMinutes(remainingMs) % 60
+                countdownText?.text = String.format(
+                    getString(R.string.resets_in_format), hours, minutes
+                )
+            }
 
             handler.postDelayed(this, 30_000L)
         }
@@ -112,6 +121,14 @@ class LockOverlayService : Service() {
             }
 
             applyOverlayVisibility()
+            // The lock *reason* can change while the overlay stays mounted
+            // (e.g. a focus session ends right as the daily limit is newly
+            // crossed, or vice versa) -- showOverlay() only sets the text
+            // once per hide->show transition, so re-apply it here on every
+            // tick to pick up a reason switch without a visible flicker.
+            if (overlayAdded && ::overlayView.isInitialized && overlayView.isAttachedToWindow) {
+                refreshOverlayContent()
+            }
             handler.postDelayed(this, WATCHDOG_INTERVAL_MS)
         }
     }
@@ -281,12 +298,7 @@ class LockOverlayService : Service() {
         val quoteText = overlayView.findViewById<TextView>(R.id.lock_quote)
         quoteText?.text = getRandomMotivationalQuote()
 
-        val statusText = overlayView.findViewById<TextView>(R.id.lock_status)
-        val limitHours = preferencesManager.dailyLimitMinutes / 60
-        val limitMins = preferencesManager.dailyLimitMinutes % 60
-        statusText?.text = String.format(
-            getString(R.string.daily_limit_reached_format), limitHours, limitMins
-        )
+        refreshOverlayContent()
 
         // There's no generic tap-to-dismiss gesture on the overlay itself --
         // it only comes down via applyOverlayVisibility() (the limit being
@@ -325,6 +337,23 @@ class LockOverlayService : Service() {
 
         handler.post(countdownRunnable)
         loadAllowedAppShortcuts()
+    }
+
+    /**
+     * Sets the overlay's status line for whichever reason is currently
+     * locking -- called once from [showOverlay] and again every watchdog
+     * tick so a reason change while already mounted doesn't leave stale
+     * text on screen (see the comment on [watchdogRunnable]'s call site).
+     */
+    private fun refreshOverlayContent() {
+        val statusText = overlayView.findViewById<TextView>(R.id.lock_status)
+        statusText?.text = if (preferencesManager.focusSessionActive) {
+            getString(R.string.focus_session_active_status)
+        } else {
+            val limitHours = preferencesManager.dailyLimitMinutes / 60
+            val limitMins = preferencesManager.dailyLimitMinutes % 60
+            String.format(getString(R.string.daily_limit_reached_format), limitHours, limitMins)
+        }
     }
 
     /**
@@ -433,7 +462,13 @@ class LockOverlayService : Service() {
     private fun buildNotification() = NotificationCompat.Builder(this, CHANNEL_ID)
         .setSmallIcon(R.mipmap.ic_launcher)
         .setContentTitle(getString(R.string.app_name))
-        .setContentText(getString(R.string.limit_reached))
+        .setContentText(
+            if (preferencesManager.focusSessionActive) {
+                getString(R.string.focus_session_notification_text)
+            } else {
+                getString(R.string.limit_reached)
+            }
+        )
         .setOngoing(true)
         .setPriority(NotificationCompat.PRIORITY_LOW)
         .build()

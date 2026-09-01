@@ -25,7 +25,14 @@ class ResetReceiver : BroadcastReceiver() {
         val today = dateFormat.format(Date())
 
         preferencesManager.resetForNewDay(today)
-        LockOverlayService.dismiss(context)
+        // Only dismiss if nothing is holding the lock anymore -- an
+        // in-progress focus session survives resetForNewDay() by design and
+        // shouldn't have its overlay yanked at midnight (it would just
+        // bounce back via LockOverlayService's own watchdog anyway, but
+        // there's no reason to cause that flicker).
+        if (!preferencesManager.isLocked) {
+            LockOverlayService.dismiss(context)
+        }
 
         // Exact-at-midnight trigger for the widget's date-keyed habit
         // checklist, rather than waiting on ScreenTimeService's next ~60s

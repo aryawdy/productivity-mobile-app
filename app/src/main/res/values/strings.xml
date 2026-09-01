@@ -15,6 +15,17 @@
     <string name="resets_in_format">Resets in %d hours %d minutes</string>
     <string name="daily_limit_reached_format">You\'ve reached your %dh %dm daily screen time limit.</string>
 
+    <string name="start_focus_session">Start Focus Session</string>
+    <string name="focus_session_title">Focus Session</string>
+    <string name="focus_session_subtitle">Block distracting apps for a set time</string>
+    <string name="focus_session_duration_format">%d min</string>
+    <string name="focus_session_active_status">Focus Session in progress</string>
+    <string name="focus_session_ends_in_format">Ends in %d min</string>
+    <string name="focus_session_notification_text">Focus Session – blocking distracting apps</string>
+    <string name="focus_session_card_title">Focus Session</string>
+    <string name="cancel_focus_session">End Focus Session</string>
+    <string name="focus_session_permissions_required">Grant overlay and accessibility permissions in Settings first</string>
+
     <string name="quote_1">"The key is not to prioritize what\'s on your schedule, but to schedule your priorities." — Stephen Covey</string>
     <string name="quote_2">"You don\'t need more time. You need to use your time better." — Unknown</string>
     <string name="quote_3">"Lost time is never found again." — Benjamin Franklin</string>

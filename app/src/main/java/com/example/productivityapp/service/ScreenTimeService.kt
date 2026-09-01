@@ -187,14 +187,25 @@ class ScreenTimeService : Service() {
             totalTodayMs = current?.totalScreenTimeMs ?: 0L
 
             val limitMs = preferencesManager.dailyLimitMinutes * 60_000L
-            if (totalTodayMs >= limitMs && !preferencesManager.isLocked) {
-                preferencesManager.isLocked = true
+            if (totalTodayMs >= limitMs && !preferencesManager.dailyLimitLocked) {
+                preferencesManager.dailyLimitLocked = true
                 db.dailyUsageDao().upsert(
                     DailyUsage(date = today, totalScreenTimeMs = totalTodayMs, limitReached = true)
                 )
                 // Bypass the throttle below -- the widget should reflect
                 // "limit reached" right away, not up to 60s late.
                 WidgetUpdater.refresh(applicationContext)
+            }
+
+            // Same continuously-running clock as the daily-limit check above,
+            // reused so a focus session's expiry doesn't need its own polling
+            // loop. FocusSessionController.end() is idempotent, so this is
+            // safe to call every tick even once already ended by some other
+            // path (manual cancel, the backup WorkManager shot).
+            if (preferencesManager.focusSessionActive &&
+                System.currentTimeMillis() >= preferencesManager.focusSessionEndAtMs
+            ) {
+                FocusSessionController.end(applicationContext)
             }
 
             // Re-check on every poll, not just the moment the limit is first
@@ -292,7 +303,9 @@ class ScreenTimeService : Service() {
         val limitHours = limitMin / 60
         val limitRemainMin = limitMin % 60
 
-        val contentText = if (preferencesManager.isLocked) {
+        val contentText = if (preferencesManager.focusSessionActive) {
+            getString(R.string.focus_session_notification_text)
+        } else if (preferencesManager.dailyLimitLocked) {
             getString(R.string.limit_reached)
         } else {
             "${hours}h ${minutes}m used / ${limitHours}h ${limitRemainMin}m limit"
