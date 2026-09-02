@@ -55,6 +55,10 @@ class PreferencesManager(context: Context) {
         get() = prefs.getLong(KEY_LAST_ACTIVE_TIME, System.currentTimeMillis())
         set(value) = prefs.edit().putLong(KEY_LAST_ACTIVE_TIME, value).apply()
 
+    var habitRemindersEnabled: Boolean
+        get() = prefs.getBoolean(KEY_HABIT_REMINDERS_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_HABIT_REMINDERS_ENABLED, value).apply()
+
     fun isNewDay(currentDate: String): Boolean {
         return lastProcessedDate != currentDate
     }
@@ -82,5 +86,6 @@ class PreferencesManager(context: Context) {
         private const val KEY_FOCUS_SESSION_ACTIVE = "focus_session_active"
         private const val KEY_FOCUS_SESSION_END_AT = "focus_session_end_at"
         private const val KEY_FOCUS_SESSION_DURATION_MINUTES = "focus_session_duration_minutes"
+        private const val KEY_HABIT_REMINDERS_ENABLED = "habit_reminders_enabled"
     }
 }

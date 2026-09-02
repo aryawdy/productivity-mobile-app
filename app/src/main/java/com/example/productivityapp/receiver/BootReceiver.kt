@@ -55,6 +55,7 @@ class BootReceiver : BroadcastReceiver() {
             }
 
             ServiceWatchdogWorker.schedule(context)
+            HabitReminderReceiver.scheduleNext(context)
 
             // setupCompleted alone isn't enough: it can be restored by Auto Backup onto a
             // fresh install/new device before usage-access has actually been re-granted there,

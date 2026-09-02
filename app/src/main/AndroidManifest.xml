@@ -89,6 +89,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".receiver.HabitReminderReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".widget.TodayWidgetReceiver"
             android:exported="true">
             <intent-filter>

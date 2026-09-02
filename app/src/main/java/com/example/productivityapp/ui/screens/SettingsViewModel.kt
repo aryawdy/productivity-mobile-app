@@ -31,7 +31,8 @@ data class SettingsUiState(
     val isTracking: Boolean = false,
     val allowedApps: List<AllowedApp> = emptyList(),
     val isAppPickerOpen: Boolean = false,
-    val installableApps: List<AppInfo> = emptyList()
+    val installableApps: List<AppInfo> = emptyList(),
+    val habitRemindersEnabled: Boolean = true
 )
 
 class SettingsViewModel(
@@ -61,8 +62,14 @@ class SettingsViewModel(
             hasOverlayPermission = Settings.canDrawOverlays(context),
             hasAccessibility = isAccessibilityServiceEnabled(context),
             hasBatteryOptimization = isIgnoringBatteryOptimizations(context),
-            isTracking = ScreenTimeService.isRunning
+            isTracking = ScreenTimeService.isRunning,
+            habitRemindersEnabled = prefs.habitRemindersEnabled
         )
+    }
+
+    fun setHabitRemindersEnabled(enabled: Boolean) {
+        prefs.habitRemindersEnabled = enabled
+        _uiState.value = _uiState.value.copy(habitRemindersEnabled = enabled)
     }
 
     fun setDailyLimit(minutes: Int) {
