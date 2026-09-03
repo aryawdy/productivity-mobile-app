@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -68,6 +69,7 @@ fun HabitsScreen(
     viewModel: HabitsViewModel = viewModel(factory = HabitsViewModelFactory())
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val milestone by viewModel.milestone.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedCell by remember { mutableStateOf<SelectedCell?>(null) }
     var habitPendingDelete by remember { mutableStateOf<Habit?>(null) }
@@ -154,6 +156,39 @@ fun HabitsScreen(
             onDismiss = { habitPendingDelete = null }
         )
     }
+
+    milestone?.let { reached ->
+        MilestoneCelebrationDialog(
+            milestone = reached,
+            onDismiss = { viewModel.dismissMilestone() }
+        )
+    }
+}
+
+@Composable
+private fun MilestoneCelebrationDialog(milestone: StreakMilestone, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "🔥 ${milestone.streakDays}-Day Streak!",
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        text = {
+            Text(
+                text = "You've kept up \"${milestone.habitName}\" for ${milestone.streakDays} days straight. Keep it going!",
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Nice!")
+            }
+        }
+    )
 }
 
 @Composable

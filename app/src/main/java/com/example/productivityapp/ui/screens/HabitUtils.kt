@@ -24,6 +24,9 @@ private val HABIT_COLORS = listOf(
 fun habitColor(habit: Habit): Color =
     HABIT_COLORS[(habit.id % HABIT_COLORS.size).toInt()]
 
+/** Streak lengths (in days) worth calling out with a celebration. */
+val STREAK_MILESTONES = setOf(7, 14, 30, 50, 100, 200, 365)
+
 fun currentStreak(completedDates: Set<String>, today: String): Int {
     val cursor = (cellDateFormat.parse(today) ?: return 0).let {
         Calendar.getInstance().apply { time = it }
