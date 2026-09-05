@@ -122,6 +122,11 @@ private fun WidgetContent(
 
         Spacer(GlanceModifier.height(10.dp))
 
+        if (!isLocked) {
+            StartFocusSessionRow()
+            Spacer(GlanceModifier.height(10.dp))
+        }
+
         if (habits.isEmpty()) {
             Text(
                 text = "No habits yet",
@@ -150,6 +155,30 @@ private fun ProgressBar(progress: Float, isOverLimit: Boolean) {
         color = if (isOverLimit) GlanceTheme.colors.error else GlanceTheme.colors.primary,
         backgroundColor = GlanceTheme.colors.surfaceVariant
     )
+}
+
+@Composable
+private fun StartFocusSessionRow() {
+    Row(
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clickable(actionRunCallback<StartFocusSessionAction>())
+    ) {
+        Text(
+            text = "▶",
+            style = TextStyle(
+                fontWeight = FontWeight.Bold,
+                color = GlanceTheme.colors.primary
+            )
+        )
+        Spacer(GlanceModifier.width(8.dp))
+        Text(
+            text = "Start ${StartFocusSessionAction.WIDGET_FOCUS_SESSION_MINUTES}m Focus",
+            style = TextStyle(color = GlanceTheme.colors.onSurface),
+            maxLines = 1
+        )
+    }
 }
 
 @Composable
