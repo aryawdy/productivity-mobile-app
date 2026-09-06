@@ -134,6 +134,9 @@ fun HabitsScreen(
 
     if (showAddDialog) {
         AddHabitDialog(
+            existingNames = remember(uiState.habits) {
+                uiState.habits.map { it.name.trim().lowercase() }.toSet()
+            },
             onDismiss = { showAddDialog = false },
             onConfirm = { name ->
                 viewModel.addHabit(name)
@@ -193,26 +196,40 @@ private fun MilestoneCelebrationDialog(milestone: StreakMilestone, onDismiss: ()
 
 @Composable
 private fun AddHabitDialog(
+    existingNames: Set<String>,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
+    val trimmed = name.trim()
+    val isDuplicate = trimmed.isNotEmpty() && trimmed.lowercase() in existingNames
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("New habit") },
         text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                singleLine = true,
-                label = { Text("Habit name") }
-            )
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text("Habit name") },
+                    isError = isDuplicate
+                )
+                if (isDuplicate) {
+                    Text(
+                        text = "You already have a habit with this name",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+                    )
+                }
+            }
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(name) },
-                enabled = name.isNotBlank()
+                onClick = { onConfirm(trimmed) },
+                enabled = trimmed.isNotEmpty() && !isDuplicate
             ) {
                 Text("Add")
             }
@@ -423,9 +440,13 @@ private fun ContributionGraph(
                             Spacer(modifier = Modifier.size(12.dp))
                         } else {
                             val completed = cellKey in completedDates
+                            val description = runCatching {
+                                dialogDateFormat.format(cellDateFormat.parse(cellKey)!!)
+                            }.getOrDefault(cellKey) + if (completed) ", completed" else ", not completed"
                             ContributionCell(
                                 completed = completed,
                                 color = color,
+                                description = description,
                                 onClick = { onCellClick(cellKey, completed) }
                             )
                         }
@@ -437,13 +458,13 @@ private fun ContributionGraph(
 }
 
 @Composable
-private fun ContributionCell(completed: Boolean, color: Color, onClick: () -> Unit) {
+private fun ContributionCell(completed: Boolean, color: Color, description: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(12.dp)
             .clip(RoundedCornerShape(2.dp))
             .background(if (completed) color else MaterialTheme.colorScheme.surface)
-            .clickable(onClick = onClick)
+            .clickable(onClickLabel = description, onClick = onClick)
     )
 }
 
