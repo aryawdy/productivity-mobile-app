@@ -1,9 +1,11 @@
 package com.example.productivityapp.accessibility
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import com.example.productivityapp.data.PreferencesManager
 import com.example.productivityapp.data.db.AppDatabase
@@ -108,9 +110,20 @@ class AppLockAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {}
 
     companion object {
+        /**
+         * Asks the OS directly. The user switches this service on in system
+         * Settings, outside the app, so there's no in-app moment to record
+         * it -- a stored flag would just stay false forever and block Focus
+         * Session even with the service on. Entries are compared as
+         * ComponentNames since some OEMs store the short ".Class" form.
+         */
         fun isEnabled(context: Context): Boolean {
-            val prefs = context.getSharedPreferences("productivity_prefs", Context.MODE_PRIVATE)
-            return prefs.getBoolean("accessibility_enabled", false)
+            val enabledServices = Settings.Secure.getString(
+                context.contentResolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            ) ?: return false
+            val self = ComponentName(context, AppLockAccessibilityService::class.java)
+            return enabledServices.split(':').any { ComponentName.unflattenFromString(it) == self }
         }
     }
 }

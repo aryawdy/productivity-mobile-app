@@ -12,8 +12,8 @@
 
     <string name="widget_description">Today\'s remaining screen time and habit checklist</string>
 
-    <string name="resets_in_format">Resets in %d hours %d minutes</string>
-    <string name="daily_limit_reached_format">You\'ve reached your %dh %dm daily screen time limit.</string>
+    <string name="resets_in_format">Resets in %1$d hours %2$d minutes</string>
+    <string name="daily_limit_reached_format">You\'ve reached your %1$dh %2$dm daily screen time limit.</string>
 
     <string name="start_focus_session">Start Focus Session</string>
     <string name="focus_session_title">Focus Session</string>
@@ -28,9 +28,9 @@
 
     <string name="habit_reminders_channel_name">Habit Reminders</string>
     <string name="habit_reminders_channel_desc">Daily reminder for habits not yet done today</string>
-    <string name="habit_reminder_streak_format">🔥 Don\'t lose your %dd streak — %s isn\'t done yet today</string>
+    <string name="habit_reminder_streak_format">🔥 Don\'t lose your %1$dd streak — %2$s isn\'t done yet today</string>
     <string name="habit_reminder_single_format">%s isn\'t done yet today</string>
-    <string name="habit_reminder_multi_format">You have %d habits left today: %s</string>
+    <string name="habit_reminder_multi_format">You have %1$d habits left today: %2$s</string>
 
     <string name="quote_1">"The key is not to prioritize what\'s on your schedule, but to schedule your priorities." — Stephen Covey</string>
     <string name="quote_2">"You don\'t need more time. You need to use your time better." — Unknown</string>
@@ -80,6 +80,6 @@
 
     <string name="limit_minutes_format">%d minutes</string>
     <string name="limit_hours_format">%d hours</string>
-    <string name="limit_hours_minutes_format">%dh %dm</string>
-    <string name="usage_time_format">%dh %dm</string>
+    <string name="limit_hours_minutes_format">%1$dh %2$dm</string>
+    <string name="usage_time_format">%1$dh %2$dm</string>
 </resources>

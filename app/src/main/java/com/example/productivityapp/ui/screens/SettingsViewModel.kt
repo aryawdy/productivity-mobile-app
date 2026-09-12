@@ -60,7 +60,7 @@ class SettingsViewModel(
             dailyLimitMinutes = prefs.dailyLimitMinutes,
             hasUsageAccess = hasUsageAccess(context),
             hasOverlayPermission = Settings.canDrawOverlays(context),
-            hasAccessibility = isAccessibilityServiceEnabled(context),
+            hasAccessibility = AppLockAccessibilityService.isEnabled(context),
             hasBatteryOptimization = isIgnoringBatteryOptimizations(context),
             isTracking = ScreenTimeService.isRunning,
             habitRemindersEnabled = prefs.habitRemindersEnabled
@@ -131,15 +131,6 @@ class SettingsViewModel(
             context.packageName
         )
         return mode == AppOpsManager.MODE_ALLOWED
-    }
-
-    private fun isAccessibilityServiceEnabled(context: Context): Boolean {
-        val serviceName = "${context.packageName}/${AppLockAccessibilityService::class.java.name}"
-        val enabledServices = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ) ?: return false
-        return enabledServices.split(':').any { it.equals(serviceName, ignoreCase = true) }
     }
 
     private fun isIgnoringBatteryOptimizations(context: Context): Boolean {
